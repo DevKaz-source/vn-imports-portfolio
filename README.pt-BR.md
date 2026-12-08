@@ -58,7 +58,7 @@ O servidor padrão escuta apenas em `127.0.0.1`. Os dados de teste ficam na past
 ## Roteiro de demonstração
 
 1. Abra **Camiseta Heavyweight**, escolha o tamanho P e adicione à sacola. O tamanho M começa indisponível.
-2. Vá ao checkout e use somente dados fictícios. O endereço é preenchido manualmente; não há consulta externa de CEP nesta edição.
+2. No checkout, use dados fictícios, por exemplo: Cliente Demo, `cliente.demo@example.com`, CEP `79002000` e Rua de Teste, 10, Campo Grande/MS. Preencha o endereço manualmente; não há consulta externa de CEP.
 3. Calcule o frete demonstrativo e teste o cupom `VNDEMO10`, limitado a um uso por e-mail.
 4. Crie o pedido e use **Simular pagamento aprovado**. Nenhuma cobrança ocorre.
 5. No painel, confira o pedido, envie uma imagem de teste e faça um ajuste de estoque com motivo.

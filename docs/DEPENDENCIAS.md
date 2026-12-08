@@ -1,4 +1,12 @@
-# Dependências — atualização 1.0.1
+# Dependências
+
+## Atualização de 08/12/2026
+
+Next.js e `eslint-config-next` foram alinhados em 16.4.5, ramo de manutenção. O lockfile fixa `cross-spawn` 7.1.1 no ESLint, `minimatch` 11.0.10 apenas no TypeScript ESLint e `ws` 7.5.14/8.23.0 no Lighthouse/Puppeteer, preservando os ramos principais de `ws` usados por cada consumidor. A atualização principal de `minimatch` foi necessária para alcançar a versão corrigida e foi validada com lint, tipos, Vitest, build e Playwright. Remova overrides quando as dependências diretas passarem a resolver versões corrigidas sem eles.
+
+Fontes: [Next.js 16.4.5](https://github.com/vercel/next.js/releases/tag/v16.4.5), [cross-spawn](https://github.com/advisories/GHSA-w3gc-668g-rf8f), [minimatch](https://github.com/advisories/GHSA-c859-jr93-m5j4), [minimatch 11.0.10](https://github.com/advisories/GHSA-3924-r96c-gp9w) e [ws](https://github.com/advisories/GHSA-37g9-w4hg-h9qr). Veja o resultado da auditoria em [VALIDACAO.md](VALIDACAO.md).
+
+## Histórico: atualização 1.0.1
 
 Revisão em 27/10/2026. A instalação relatada pelo usuário havia terminado, mas continha avisos de segurança, de suporte do ESLint e de scripts de instalação bloqueados.
 
