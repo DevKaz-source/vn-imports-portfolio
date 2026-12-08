@@ -13,6 +13,7 @@ import {
   getQuote,
   getOrderByKey,
   reserveOrder,
+  resumeDemoPayment,
   publicOrder,
 } from "./repository";
 import { isDemo } from "./config";
@@ -27,7 +28,7 @@ export async function checkout(payload: unknown) {
   if (old) {
     if (!equal(old.accessHash, accessHash) || old.requestHash !== requestHash)
       throw new CommerceError("Chave de compra já utilizada.", 409);
-    return publicOrder(old);
+    return publicOrder(await resumeDemoPayment(old));
   }
   const state = await getState();
   if (!isDemo()) {
@@ -124,6 +125,6 @@ export async function checkout(payload: unknown) {
     },
     coupon,
   );
-  if (order.paymentStatus !== "created") return publicOrder(order);
+  if (isDemo() || order.paymentStatus !== "created") return publicOrder(order);
   return publicOrder(await startPayment(order, card));
 }

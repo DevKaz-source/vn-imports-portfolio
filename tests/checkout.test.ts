@@ -9,6 +9,8 @@ import {
   getOrder,
   updateOrder,
   adjustInventory,
+  deleteProduct,
+  reserveOrder,
 } from "@/server/repository";
 import { buildQuote } from "@/integrations/shipping";
 import { checkout } from "@/server/checkout";
@@ -77,6 +79,66 @@ describe("Checkout integrado em modo demo", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect((await readDemo()).products[0].variants[0].stock).toBe(0);
     expect((await readDemo()).orders).toHaveLength(1);
+  });
+  it("retoma pedidos demo antigos que ficaram sem inicializar o pagamento", async () => {
+    const i = await input();
+    const original = await checkout(i);
+    await demoTransaction((s) => {
+      const order = s.orders[0];
+      order.paymentId = "";
+      order.paymentStatus = "created";
+    });
+    const retries = await Promise.all([checkout(i), checkout(i)]);
+    expect(retries.map((o) => o.id)).toEqual([original.id, original.id]);
+    expect(retries.map((o) => o.paymentStatus)).toEqual([
+      "demo_pending",
+      "demo_pending",
+    ]);
+    const state = await readDemo();
+    expect(state.orders).toHaveLength(1);
+    expect(state.orders[0].paymentId).toBe(`demo-${original.id}`);
+    expect(state.movements).toHaveLength(1);
+  });
+  it("serializa a remoção do catálogo e a reserva da mesma peça", async () => {
+    const i = await input();
+    const created = await checkout(i);
+    const existing = (await getOrder(created.id))!;
+    const productId = i.items[0].productId;
+    await demoTransaction((s) => {
+      s.orders = [];
+      s.movements = [];
+      s.products[0].variants[0].stock = 5;
+    });
+
+    let enter!: () => void;
+    let release!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const gate = demoTransaction(async () => {
+      enter();
+      await released;
+    });
+    await entered;
+    const outcomes = Promise.allSettled([
+      deleteProduct(productId),
+      reserveOrder(existing),
+    ]);
+    release();
+    await gate;
+    const [deletion, reservation] = await outcomes;
+    expect(
+      [deletion, reservation].filter((r) => r.status === "fulfilled"),
+    ).toHaveLength(1);
+    if (reservation.status === "fulfilled") {
+      await updateOrder(existing.id, "cancelled", "Teste de cancelamento");
+      expect((await readDemo()).products[0].variants[0].stock).toBe(5);
+    } else {
+      expect((await readDemo()).orders).toHaveLength(0);
+    }
   });
   it("webhook repetido não baixa estoque de novo ou duplica histórico", async () => {
     const i = await input();

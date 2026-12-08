@@ -245,13 +245,14 @@ export async function saveProduct(
   return p;
 }
 export async function deleteProduct(id: string) {
-  const state = await getState();
-  if (state.orders.some((o) => o.items.some((i) => i.productId === id)))
-    throw new CommerceError(
-      "Esta peça possui pedidos. Arquive-a para preservar o histórico.",
-    );
+  assertConfig();
   if (isDemo())
     return demoTransaction((s) => {
+      if (s.orders.some((o) => o.items.some((i) => i.productId === id)))
+        throw new CommerceError(
+          "Esta peça possui pedidos. Arquive-a para preservar o histórico.",
+          409,
+        );
       s.products = s.products.filter((p) => p.id !== id);
       s.movements = s.movements.filter((m) => m.productId !== id);
     });
@@ -390,6 +391,34 @@ export async function getOrderByKey(key: string) {
   dbError(error);
   return data?.data as Order | undefined;
 }
+function initializeDemoPayment(order: Order) {
+  if (
+    order.demo &&
+    order.status === "pending_payment" &&
+    order.paymentStatus === "created" &&
+    !order.paymentId
+  ) {
+    order.paymentId = `demo-${order.id}`;
+    order.paymentStatus = "demo_pending";
+    order.updatedAt = new Date().toISOString();
+  }
+  return order;
+}
+export async function resumeDemoPayment(order: Order): Promise<Order> {
+  if (
+    !isDemo() ||
+    !order.demo ||
+    order.status !== "pending_payment" ||
+    order.paymentStatus !== "created" ||
+    order.paymentId
+  )
+    return order;
+  return demoTransaction((s) => {
+    const current = s.orders.find((o) => o.id === order.id);
+    if (!current) throw new CommerceError("Pedido não encontrado.", 404);
+    return initializeDemoPayment(current);
+  });
+}
 export async function reserveOrder(order: Order, coupon?: Coupon) {
   if (isDemo())
     return demoTransaction((s) => {
@@ -402,7 +431,7 @@ export async function reserveOrder(order: Order, coupon?: Coupon) {
           old.accessHash !== order.accessHash
         )
           throw new CommerceError("Chave de compra já utilizada.", 409);
-        return old;
+        return initializeDemoPayment(old);
       }
       const lines = resolveLines(s.products, order.items, s.settings);
       const freshCoupon = order.couponCode
@@ -434,8 +463,9 @@ export async function reserveOrder(order: Order, coupon?: Coupon) {
           createdAt: order.createdAt,
         });
       }
-      s.orders.unshift(order);
-      return order;
+      const saved = initializeDemoPayment({ ...order });
+      s.orders.unshift(saved);
+      return saved;
     });
   const { data, error } = await serviceDb().rpc("reserve_order", {
     p: order,
